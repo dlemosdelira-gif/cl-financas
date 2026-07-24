@@ -452,12 +452,21 @@ window.getMesData = function(ano, mes) {
   // Tag base entries with a _baseIdx so they can be edited
   base.entradas = base.entradas.map((e,i) => ({...e, _baseKey:`${ano}_${mes}`, _baseType:'rec', _baseIdx:i}));
   base.saidas   = base.saidas.map((e,i)   => ({...e, _baseKey:`${ano}_${mes}`, _baseType:'desp', _baseIdx:i}));
-  // Remove base entries that have been overridden by a custom entry with same _baseIdx
-  const overridden = new Set((customEntries[`${ano}_${mes}`]||[]).filter(e=>e._baseIdx!=null).map(e=>e._baseType+'_'+e._baseIdx));
+  // Remove base entries that have been overridden or deleted
+  const customs = customEntries[`${ano}_${mes}`] || [];
+  const overridden = new Set(customs.filter(e=>e._baseIdx!=null).map(e=>e._baseType+'_'+e._baseIdx));
   base.entradas = base.entradas.filter(e => !overridden.has('rec_'+e._baseIdx));
   base.saidas   = base.saidas.filter(e   => !overridden.has('desp_'+e._baseIdx));
-  const extras = customEntries[`${ano}_${mes}`] || [];
-  for(const e of extras) {
+  // Ajusta os totais pelas entradas base que foram excluídas
+  for (const e of customs.filter(e => e._deleted)) {
+    const srcArr = e._baseType === 'rec'
+      ? BASE[ano]?.[mes]?.entradas
+      : BASE[ano]?.[mes]?.saidas;
+    const orig = srcArr?.[e._baseIdx];
+    if (orig) { if (e._baseType === 'rec') base.rec -= orig.v; else base.desp -= orig.v; }
+  }
+  for(const e of customs) {
+    if (e._deleted) continue;
     if(e.tipo==='rec') { base.rec += e.valor; base.entradas.push({d:e.d,v:e.valor,det:e.det,id:e.id,isoDate:e.isoDate}); }
     else { base.desp -= e.valor; base.saidas.push({d:e.d,v:-e.valor,det:e.det,id:e.id,isoDate:e.isoDate}); }
   }
@@ -528,8 +537,8 @@ window.showDetail = function(mes) {
       // Custom entry — full edit + delete
       btns = `<button class="delete-btn edit-btn" onclick="editEntry('${currentYear}_${mes}',${e.id})">✏️</button><button class="delete-btn" onclick="deleteEntry('${currentYear}_${mes}',${e.id})">✕</button>`;
     } else if (e._baseIdx != null) {
-      // Base entry — edit only (converts to custom on save)
-      btns = `<button class="delete-btn edit-btn" onclick="editBaseEntry('${e._baseKey}','${e._baseType}',${e._baseIdx})">✏️</button>`;
+      // Base entry — edit + delete
+      btns = `<button class="delete-btn edit-btn" onclick="editBaseEntry('${e._baseKey}','${e._baseType}',${e._baseIdx})">✏️</button><button class="delete-btn" onclick="deleteBaseEntry('${e._baseKey}','${e._baseType}',${e._baseIdx})">✕</button>`;
     }
     return `<div class="entry-row"><span class="entry-date">${e.d}</span><span class="entry-det">${e.det}</span><span class="entry-val ${isPos?'pos':'neg'}">${window.fmt(e.v)}</span><div>${btns}</div></div>`;
   };
@@ -625,6 +634,13 @@ window.salvarLancamento = function() {
 };
 
 window.deleteEntry = function(key,id) { if(!customEntries[key]) return; customEntries[key] = customEntries[key].filter(e=>e.id!==id); window.saveData(); window.notif('🗑 Removido'); window.showDetail(key.split('_')[1]); };
+window.deleteBaseEntry = function(key, tipo, baseIdx) {
+  if (!customEntries[key]) customEntries[key] = [];
+  // Remove eventual edição anterior desse mesmo item base antes de marcar como excluído
+  customEntries[key] = customEntries[key].filter(e => !(e._baseIdx === baseIdx && e._baseType === tipo));
+  customEntries[key].push({ _baseIdx: baseIdx, _baseType: tipo, _deleted: true });
+  window.saveData(); window.notif('🗑 Removido'); window.showDetail(key.split('_')[1]);
+};
 
 // GRÁFICO
 window.renderGrafico = function() {
