@@ -87,6 +87,12 @@ input:focus, select:focus { border-color: var(--accent); }
 .client-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-light); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
 .client-info { flex: 1; } .client-name { font-weight: 600; font-size: 14px; } .client-meta { font-size: 12px; color: var(--muted); } .client-aniv { font-size: 13px; font-weight: 700; color: var(--accent); }
 .near-badge { background: var(--accent); color: white; padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; margin-left: 6px; }
+.aniv-banner { background: linear-gradient(135deg,#d63384 0%,#9c1150 100%); color: white; border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 3px 14px rgba(150,10,70,.35); }
+.aniv-banner-title { font-size: 11px; opacity: .75; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+.aniv-banner-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.18); }
+.aniv-banner-row:last-child { border-bottom: none; padding-bottom: 0; }
+.aniv-banner-nome { font-weight: 700; font-size: 14px; }
+.aniv-banner-data { font-size: 12px; opacity: .82; margin-top: 1px; }
 
 .custo-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .custo-row:last-child { border-bottom: none; }
@@ -167,6 +173,7 @@ input:focus, select:focus { border-color: var(--accent); }
 
 <div class="page active" id="page-inicio">
   <div class="year-bar" id="year-bar"></div>
+  <div id="aniv-banner" style="display:none"></div>
   <div class="kpi-grid" id="kpis"></div>
   <div id="detail-view" style="display:none">
     <div class="detail-back" onclick="closeDetail()">← Voltar para meses</div>
@@ -485,6 +492,26 @@ window.setYear = function(y) { currentYear = y; window.closeDetail(); window.ren
 window.renderInicio = function() {
   document.getElementById('year-bar').innerHTML = [2024,2025,2026].map(y=>`<button class="year-btn ${y===currentYear?'active':''}" onclick="setYear(${y})">${y}</button>`).join('');
   document.getElementById('year-label').textContent = currentYear;
+
+  // Banner de aniversários nos próximos 7 dias
+  const _hj = new Date(), _todayMD = _hj.getMonth()*100 + _hj.getDate();
+  const _proxAnivs = [...ANIVERSARIOS_BASE, ...customAnivs].map(c => {
+    const [dd,mm] = c.aniv.split('/').map(Number);
+    let diff = (mm-1)*100+dd - _todayMD; if (diff < 0) diff += 1200;
+    return { ...c, diff };
+  }).filter(c => c.diff >= 0 && c.diff <= 7).sort((a,b) => a.diff - b.diff);
+  const _bannerEl = document.getElementById('aniv-banner');
+  if (_proxAnivs.length) {
+    _bannerEl.style.display = '';
+    _bannerEl.innerHTML = `<div class="aniv-banner"><div class="aniv-banner-title">🎂 Aniversários em breve</div>${_proxAnivs.map(c => {
+      const label = c.diff === 0 ? 'HOJE 🎉' : `em ${c.diff} dia${c.diff > 1 ? 's' : ''}`;
+      const wpp = c.wpp ? `<button onclick="enviarWppAniv(${JSON.stringify(c).replace(/"/g,'&quot;')})" style="flex-shrink:0;background:rgba(255,255,255,.22);color:white;border:none;border-radius:20px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer">📲 Avisar</button>` : '';
+      return `<div class="aniv-banner-row"><div><div class="aniv-banner-nome">${c.nome}</div><div class="aniv-banner-data">${c.aniv} · ${label}</div></div>${wpp}</div>`;
+    }).join('')}</div>`;
+  } else {
+    _bannerEl.style.display = 'none';
+  }
+
   const d = window.getAnoData(currentYear); const sobra = d.totalRec + d.totalDesp;
   const tickets = MESES.map(m=>d.meses[m]).filter(m=>m.atend>0).map(m=>m.rec/m.atend); const ticket = tickets.length ? tickets.reduce((a,b)=>a+b)/tickets.length : 0;
   document.getElementById('kpis').innerHTML = `<div class="kpi kpi-green"><div class="kpi-label">Receitas</div><div class="kpi-value green">${window.fmtShort(d.totalRec)}</div></div><div class="kpi kpi-red"><div class="kpi-label">Despesas</div><div class="kpi-value red">${window.fmtShort(Math.abs(d.totalDesp))}</div></div><div class="kpi kpi-${sobra>=0?'green':'red'}"><div class="kpi-label">Sobra</div><div class="kpi-value ${sobra>=0?'green':'red'}">${window.fmtShort(sobra)}</div></div><div class="kpi kpi-gold"><div class="kpi-label">Ticket Médio</div><div class="kpi-value">${window.fmtShort(ticket)}</div></div>`;
