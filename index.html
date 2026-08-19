@@ -456,21 +456,24 @@ window.saveData = function() {
 
 window.getMesData = function(ano, mes) {
   const base = JSON.parse(JSON.stringify(BASE[ano]?.[mes] || {rec:0,desp:0,atend:0,entradas:[],saidas:[]}));
-  // Tag base entries with a _baseIdx so they can be edited
+  const hasBaseEntries = (BASE[ano]?.[mes]?.entradas?.length > 0) || (BASE[ano]?.[mes]?.saidas?.length > 0);
   base.entradas = base.entradas.map((e,i) => ({...e, _baseKey:`${ano}_${mes}`, _baseType:'rec', _baseIdx:i}));
   base.saidas   = base.saidas.map((e,i)   => ({...e, _baseKey:`${ano}_${mes}`, _baseType:'desp', _baseIdx:i}));
-  // Remove base entries that have been overridden or deleted
   const customs = customEntries[`${ano}_${mes}`] || [];
   const overridden = new Set(customs.filter(e=>e._baseIdx!=null).map(e=>e._baseType+'_'+e._baseIdx));
   base.entradas = base.entradas.filter(e => !overridden.has('rec_'+e._baseIdx));
   base.saidas   = base.saidas.filter(e   => !overridden.has('desp_'+e._baseIdx));
-  // Ajusta os totais pelas entradas base que foram excluídas
-  for (const e of customs.filter(e => e._deleted)) {
-    const srcArr = e._baseType === 'rec'
-      ? BASE[ano]?.[mes]?.entradas
-      : BASE[ano]?.[mes]?.saidas;
-    const orig = srcArr?.[e._baseIdx];
-    if (orig) { if (e._baseType === 'rec') base.rec -= orig.v; else base.desp -= orig.v; }
+  if (hasBaseEntries) {
+    // Recalcula totais a partir dos arrays filtrados para evitar dupla contagem
+    base.rec  = base.entradas.reduce((s,e) => s + (e.v > 0 ? e.v : 0), 0);
+    base.desp = base.saidas.reduce((s,e) => s + (e.v < 0 ? e.v : 0), 0);
+  } else {
+    // Sem arrays detalhados — usa totais armazenados, ajusta por exclusões de base
+    for (const e of customs.filter(e => e._deleted)) {
+      const srcArr = e._baseType === 'rec' ? BASE[ano]?.[mes]?.entradas : BASE[ano]?.[mes]?.saidas;
+      const orig = srcArr?.[e._baseIdx];
+      if (orig) { if (e._baseType === 'rec') base.rec -= orig.v; else base.desp -= orig.v; }
+    }
   }
   for(const e of customs) {
     if (e._deleted) continue;
@@ -577,7 +580,7 @@ window.showDetail = function(mes) {
       <span style="font-weight:700;font-size:15px;color:var(--accent);text-transform:uppercase;letter-spacing:1px;">${MESES_FULL[mes]}</span>
       <button onclick="navMonth(1)" style="background:none;border:none;font-size:22px;color:var(--accent);cursor:pointer;padding:0 15px;">❯</button>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:10px"><div class="kpi kpi-green" style="flex:1"><div class="kpi-label">Receitas</div><div class="kpi-value green" style="font-size:16px">${window.fmt(d.rec)}</div></div><div class="kpi kpi-red" style="flex:1"><div class="kpi-label">Despesas</div><div class="kpi-value red" style="font-size:16px">${window.fmt(Math.abs(d.desp))}</div></div></div>
+    <div style="display:flex;gap:8px;margin-bottom:10px"><div class="kpi kpi-green" style="flex:1"><div class="kpi-label">Receitas</div><div class="kpi-value green" style="font-size:16px">${window.fmt(d.rec)}</div></div><div class="kpi kpi-red" style="flex:1"><div class="kpi-label">Despesas</div><div class="kpi-value red" style="font-size:16px">${window.fmt(Math.abs(d.desp))}</div></div><div class="kpi kpi-${(d.rec+d.desp)>=0?'green':'red'}" style="flex:1"><div class="kpi-label">Lucro</div><div class="kpi-value ${(d.rec+d.desp)>=0?'green':'red'}" style="font-size:16px">${window.fmt(d.rec+d.desp)}</div></div></div>
     ${window._sortBar(mes)}
     <div class="card" style="padding:14px"><div class="section-head green"><span>💰 Receitas</span><span>${window.fmt(d.rec)}</span></div>${se.length ? se.map(e=>renderRow(e,true)).join('') : '<div class="empty">Sem receitas</div>'}</div>
     <div class="card" style="padding:14px"><div class="section-head red"><span>💸 Despesas</span><span>${window.fmt(Math.abs(d.desp))}</span></div>${ss.length ? ss.map(e=>renderRow(e,false)).join('') : '<div class="empty">Sem despesas</div>'}</div>`;
