@@ -238,7 +238,7 @@ input:focus, select:focus { border-color: var(--accent); }
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
     <div class="total-box"><div class="total-label">Custo por Sessão</div><div class="total-val" id="custo-total">R$ 0</div></div>
     <div>
-      <div class="form-group" style="margin-bottom:8px"><label style="font-size:11px">Ticket da sessão (R$)</label><input type="number" id="ticket-sessao" value="320" oninput="calcCusto()" style="padding:8px 10px;font-size:14px"></div>
+      <div class="form-group" style="margin-bottom:8px"><label style="font-size:11px">Ticket da sessão (R$)</label><input type="number" inputmode="decimal" id="ticket-sessao" value="320" oninput="calcCusto()" style="padding:8px 10px;font-size:14px"></div>
       <div class="lucro-box"><div class="total-label" style="color:var(--green)">Lucro por sessão</div><div class="lucro-val" id="lucro-sessao">R$ 0</div></div>
     </div>
   </div>
@@ -295,16 +295,16 @@ input:focus, select:focus { border-color: var(--accent); }
       <button id="tipo-desp" onclick="setTipo('desp')" style="flex:1;padding:11px;border-radius:10px;border:2px solid var(--border);background:white;color:var(--text2);font-size:15px;font-weight:700;cursor:pointer;transition:all .15s">💸 Despesa</button>
     </div>
     <div class="form-group"><label>Data</label><input type="date" id="f-data"></div>
-    <div class="form-group"><label>Valor (R$)</label><input type="number" id="f-valor" step="0.01" placeholder="0,00" min="0"></div>
+    <div class="form-group"><label>Valor (R$)</label><input type="number" inputmode="decimal" id="f-valor" step="0.01" placeholder="0,00" min="0"></div>
     <div class="form-group"><label>Detalhe / Cliente</label><input type="text" id="f-detalhe" placeholder="Ex: PACOTE FULANA"></div>
-    <div class="form-group" id="f-parcelas-group"><label>Número de Parcelas</label><input type="number" id="f-parcelas" value="1" min="1"></div>
+    <div class="form-group" id="f-parcelas-group"><label>Número de Parcelas</label><input type="number" inputmode="numeric" id="f-parcelas" value="1" min="1"></div>
     <button class="btn btn-green" id="btn-salvar-lanc" onclick="salvarLancamento()" style="width:100%;margin-top:14px">Salvar</button>
   </div>
 </div>
 
 <div class="modal-overlay" id="modal-fixo" onclick="closeModalOutside(event,'modal-fixo')">
   <div class="modal"><div class="modal-title">⚙️ Editar Custo Fixo <button class="modal-close" onclick="closeModal('modal-fixo')">×</button></div>
-    <div class="form-group"><label>Nome</label><input type="text" id="fixo-nome"></div><div class="form-group"><label>Valor (R$)</label><input type="number" id="fixo-valor" step="0.01"></div><input type="hidden" id="fixo-idx">
+    <div class="form-group"><label>Nome</label><input type="text" id="fixo-nome"></div><div class="form-group"><label>Valor (R$)</label><input type="number" inputmode="decimal" id="fixo-valor" step="0.01"></div><input type="hidden" id="fixo-idx">
     <div style="display:flex;gap:10px;margin-top:6px"><button class="btn btn-accent" onclick="salvarFixo()" style="flex:2">Salvar</button><button class="btn btn-outline" style="flex:1;color:var(--red)" onclick="deletarFixo()">Excluir</button></div>
   </div>
 </div>
@@ -312,7 +312,7 @@ input:focus, select:focus { border-color: var(--accent); }
 <div class="modal-overlay" id="modal-item-custo" onclick="closeModalOutside(event,'modal-item-custo')">
   <div class="modal"><div class="modal-title" id="modal-custo-title">🧴 Item de Custo <button class="modal-close" onclick="closeModal('modal-item-custo')">×</button></div>
     <input type="hidden" id="ci-idx">
-    <div class="form-group"><label>Nome do item</label><input type="text" id="ci-nome"></div><div class="form-group"><label>Preço (R$)</label><input type="number" id="ci-preco" step="0.01"></div><div class="form-group"><label>Rendimento</label><input type="number" id="ci-rend"></div>
+    <div class="form-group"><label>Nome do item</label><input type="text" id="ci-nome"></div><div class="form-group"><label>Preço (R$)</label><input type="number" inputmode="decimal" id="ci-preco" step="0.01"></div><div class="form-group"><label>Rendimento</label><input type="number" inputmode="numeric" id="ci-rend"></div>
     <div style="display:flex;gap:10px;margin-top:6px"><button class="btn btn-accent" onclick="salvarItemCusto()" style="flex:2">Salvar</button><button class="btn btn-outline" id="btn-del-custo" onclick="removerItemCustoModal()" style="flex:1;color:var(--red);display:none">Excluir</button></div>
   </div>
 </div>
@@ -402,7 +402,7 @@ const FIXOS_BASE = [ {nome:'Sala',valor:750}, {nome:'AR Sala',valor:256}, {nome:
 
 // VARIÁVEIS DE ESTADO E OLHINHO
 let currentYear = 2026; let currentTipo = 'rec'; let editingEntryId = null; let editingEntryKey = null;
-let customEntries = {}; let customAnivs = []; let custoItens = JSON.parse(JSON.stringify(CUSTO_BASE)); let fixosItens = JSON.parse(JSON.stringify(FIXOS_BASE)); let ultimasSessoes = {};
+let customEntries = {}; let customAnivs = []; let deletedBaseAnivIdxs = []; let custoItens = JSON.parse(JSON.stringify(CUSTO_BASE)); let fixosItens = JSON.parse(JSON.stringify(FIXOS_BASE)); let ultimasSessoes = {};
 window.currentDetailMonth = 'Jan';
 
 window.showValues = false; // Começa escondido
@@ -443,7 +443,7 @@ window._db = null; // set after Firebase init
 
 window.saveData = function() {
   const now = new Date().toISOString();
-  const payload = { customEntries, customAnivs, custoItens, fixosItens, ultimasSessoes, _savedAt: now };
+  const payload = { customEntries, customAnivs, deletedBaseAnivIdxs, custoItens, fixosItens, ultimasSessoes, _savedAt: now };
   try { localStorage.setItem('cl_data', JSON.stringify(payload)); } catch(e) {}
   if (window._db) {
     try {
@@ -493,12 +493,12 @@ window.getAnoData = function(ano) {
 window.setYear = function(y) { currentYear = y; window.closeDetail(); window.renderInicio(); };
 
 window.renderInicio = function() {
-  document.getElementById('year-bar').innerHTML = [2024,2025,2026].map(y=>`<button class="year-btn ${y===currentYear?'active':''}" onclick="setYear(${y})">${y}</button>`).join('');
+  document.getElementById('year-bar').innerHTML = [2024,2025,2026,2027].map(y=>`<button class="year-btn ${y===currentYear?'active':''}" onclick="setYear(${y})">${y}</button>`).join('');
   document.getElementById('year-label').textContent = currentYear;
 
   // Banner de aniversários nos próximos 7 dias
   const _hj = new Date(), _todayMD = _hj.getMonth()*100 + _hj.getDate();
-  const _proxAnivs = [...ANIVERSARIOS_BASE, ...customAnivs].map(c => {
+  const _proxAnivs = [...ANIVERSARIOS_BASE.filter((_,i) => !deletedBaseAnivIdxs.includes(i)), ...customAnivs].map(c => {
     const [dd,mm] = c.aniv.split('/').map(Number);
     let diff = (mm-1)*100+dd - _todayMD; if (diff < 0) diff += 1200;
     return { ...c, diff };
@@ -688,7 +688,7 @@ window.hideTooltip = function() { document.getElementById('bar-tooltip').classLi
 
 // ANIVERSÁRIOS
 window.renderAniversarios = function() {
-  const todos = [...ANIVERSARIOS_BASE.map((c,i)=>({...c,_base:true,_idx:i})), ...customAnivs.map((c,i)=>({...c,_base:false,_idx:i}))].sort((a,b)=>{ const [da,ma]=a.aniv.split('/').map(Number), [db,mb]=b.aniv.split('/').map(Number); return ma!==mb?ma-mb:da-db; }); document.getElementById('total-clientes').textContent = todos.length;
+  const todos = [...ANIVERSARIOS_BASE.map((c,i)=>({...c,_base:true,_idx:i})).filter(c=>!deletedBaseAnivIdxs.includes(c._idx)), ...customAnivs.map((c,i)=>({...c,_base:false,_idx:i}))].sort((a,b)=>{ const [da,ma]=a.aniv.split('/').map(Number), [db,mb]=b.aniv.split('/').map(Number); return ma!==mb?ma-mb:da-db; }); document.getElementById('total-clientes').textContent = todos.length;
   const hoje = new Date(), todayMD = hoje.getMonth()*100+hoje.getDate();
   const withDays = todos.map(c=>{ const [d,m]=c.aniv.split('/').map(Number); let md=(m-1)*100+d, diff=md-todayMD; if(diff<-3) diff+=1200; return {...c,diff}; }).sort((a,b)=>a.diff-b.diff);
   const prox=withDays.find(c=>c.diff>=0); if(prox){ document.getElementById('prox-aniv-card').style.display='block'; document.getElementById('prox-aniv-nome').textContent=prox.nome; document.getElementById('prox-aniv-data').textContent=prox.aniv+(prox.diff===0?' — HOJE! 🎉':prox.diff<=7?` — em ${prox.diff} dias`:''); }
@@ -697,11 +697,11 @@ window.renderAniversarios = function() {
 };
 window.abrirModalAniv = function(idx, isBase=false) {
   document.getElementById('aniv-idx').value = isBase ? `base_${idx}` : idx; const preenche = (c) => { document.getElementById('aniv-nome').value = c.nome||''; document.getElementById('aniv-data').value = c.aniv ? `2000-${c.aniv.split('/')[1].padStart(2,'0')}-${c.aniv.split('/')[0].padStart(2,'0')}` : ''; document.getElementById('aniv-wpp').value = c.wpp||''; document.getElementById('aniv-cidade').value= c.cidade||''; document.getElementById('aniv-condo').value = c.condo||''; };
-  if(idx===-1) { document.getElementById('modal-aniv-title').innerHTML='➕ Novo Cliente <button class="modal-close" onclick="closeModal(\'modal-aniv\')">×</button>'; preenche({}); document.getElementById('btn-del-aniv').style.display='none'; } else if(isBase) { const c = ANIVERSARIOS_BASE[idx]; document.getElementById('modal-aniv-title').innerHTML=`✏️ Editar ${c.nome} <button class="modal-close" onclick="closeModal('modal-aniv')">×</button>`; preenche(c); document.getElementById('aniv-idx').value = `base_${idx}`; document.getElementById('btn-del-aniv').style.display='none'; } else { const c = customAnivs[idx]; document.getElementById('modal-aniv-title').innerHTML=`✏️ Editar ${c.nome} <button class="modal-close" onclick="closeModal('modal-aniv')">×</button>`; preenche(c); document.getElementById('btn-del-aniv').style.display=''; }
+  if(idx===-1) { document.getElementById('modal-aniv-title').innerHTML='➕ Novo Cliente <button class="modal-close" onclick="closeModal(\'modal-aniv\')">×</button>'; preenche({}); document.getElementById('btn-del-aniv').style.display='none'; } else if(isBase) { const c = ANIVERSARIOS_BASE[idx]; document.getElementById('modal-aniv-title').innerHTML=`✏️ Editar ${c.nome} <button class="modal-close" onclick="closeModal('modal-aniv')">×</button>`; preenche(c); document.getElementById('aniv-idx').value = `base_${idx}`; document.getElementById('btn-del-aniv').style.display=''; } else { const c = customAnivs[idx]; document.getElementById('modal-aniv-title').innerHTML=`✏️ Editar ${c.nome} <button class="modal-close" onclick="closeModal('modal-aniv')">×</button>`; preenche(c); document.getElementById('btn-del-aniv').style.display=''; }
   window.openModal('modal-aniv');
 };
 window.salvarAniversario = function() { const nome = document.getElementById('aniv-nome').value.trim(), dataRaw= document.getElementById('aniv-data').value, wpp = document.getElementById('aniv-wpp').value.replace(/\D/g,''), cidade = document.getElementById('aniv-cidade').value.trim(), condo = document.getElementById('aniv-condo').value.trim(); if(!nome||!dataRaw){window.notif('⚠️ Nome e data obrigatórios');return;} const dt=new Date(dataRaw+'T12:00:00'), aniv=`${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}`; const idxRaw=document.getElementById('aniv-idx').value, obj={nome,aniv,wpp,cidade,condo}; if(idxRaw==='' || idxRaw==='-1' || idxRaw.startsWith('base_')) customAnivs.push(obj); else customAnivs[parseInt(idxRaw)]=obj; window.saveData(); window.closeModal('modal-aniv'); window.notif('✅ Cliente salvo!'); window.renderAniversarios(); };
-window.deletarAniversario = function() { const idxRaw=document.getElementById('aniv-idx').value; if(!idxRaw||idxRaw.startsWith('base_')) return; customAnivs.splice(parseInt(idxRaw),1); window.saveData(); window.closeModal('modal-aniv'); window.notif('🗑 Cliente removido'); window.renderAniversarios(); };
+window.deletarAniversario = function() { const idxRaw=document.getElementById('aniv-idx').value; if(!idxRaw) return; if(idxRaw.startsWith('base_')) { const baseIdx=parseInt(idxRaw.replace('base_','')); if(!deletedBaseAnivIdxs.includes(baseIdx)) deletedBaseAnivIdxs.push(baseIdx); } else { customAnivs.splice(parseInt(idxRaw),1); } window.saveData(); window.closeModal('modal-aniv'); window.notif('🗑 Cliente removido'); window.renderAniversarios(); };
 window.enviarWppAniv = function(c) { if(!c.wpp){window.notif('⚠️ WhatsApp não cadastrado');return;} const msg=`Olá ${c.nome}! 🎂✨\nA equipe Spa Carla Lira deseja um feliz aniversário! 🌸\nQue seu dia seja especial e cheio de alegria. Temos um mimo especial esperando por você! 💆‍♀️\nAté breve! 💛`; window.open(`https://wa.me/55${c.wpp}?text=${encodeURIComponent(msg)}`,'_blank'); };
 window.enviarWpp = function(tipo) { const msg=document.getElementById('alerta-msg').value, wpp=document.getElementById('btn-wpp-alerta').dataset.wpp; if(!wpp){window.notif('⚠️ WhatsApp não cadastrado para este cliente');return;} window.open(`https://wa.me/55${wpp}?text=${encodeURIComponent(msg)}`,'_blank'); };
 
@@ -907,8 +907,9 @@ window.onload = function() {
     const local = localStorage.getItem('cl_data');
     if (local) {
       const val = JSON.parse(local);
-      customEntries  = val.customEntries  || {};
-      customAnivs    = val.customAnivs    || [];
+      customEntries       = val.customEntries       || {};
+      customAnivs         = val.customAnivs         || [];
+      deletedBaseAnivIdxs = val.deletedBaseAnivIdxs || [];
       if (val.custoItens)    custoItens    = val.custoItens;
       if (val.fixosItens)    fixosItens    = val.fixosItens;
       ultimasSessoes = val.ultimasSessoes || {};
@@ -966,15 +967,16 @@ window.onload = function() {
             if (localOnly.length) merged[key] = [...merged[key], ...localOnly];
           }
         }
-        customEntries  = merged;
-        customAnivs    = val.customAnivs    || customAnivs;
+        customEntries       = merged;
+        customAnivs         = val.customAnivs         || customAnivs;
+        deletedBaseAnivIdxs = val.deletedBaseAnivIdxs || deletedBaseAnivIdxs;
         if (val.custoItens)    custoItens    = val.custoItens;
         if (val.fixosItens)    fixosItens    = val.fixosItens;
         ultimasSessoes = val.ultimasSessoes || ultimasSessoes;
 
         // Persiste localmente e no Firebase o resultado merged
-        try { localStorage.setItem('cl_data', JSON.stringify({ customEntries, customAnivs, custoItens, fixosItens, ultimasSessoes })); } catch(e) {}
-        try { db.ref('data').set({ customEntries, customAnivs, custoItens, fixosItens, ultimasSessoes }); } catch(e) {}
+        try { localStorage.setItem('cl_data', JSON.stringify({ customEntries, customAnivs, deletedBaseAnivIdxs, custoItens, fixosItens, ultimasSessoes })); } catch(e) {}
+        try { db.ref('data').set({ customEntries, customAnivs, deletedBaseAnivIdxs, custoItens, fixosItens, ultimasSessoes }); } catch(e) {}
 
         // Re-renderiza a tela ativa
         const activePage = document.querySelector('.page.active').id;
@@ -986,8 +988,8 @@ window.onload = function() {
       });
       // Sobrescreve saveData para também salvar no Firebase
       window.saveData = function() {
-        try { localStorage.setItem('cl_data', JSON.stringify({ customEntries, customAnivs, custoItens, fixosItens, ultimasSessoes })); } catch(e) {}
-        try { db.ref('data').set({ customEntries, customAnivs, custoItens, fixosItens, ultimasSessoes }); } catch(e) {}
+        try { localStorage.setItem('cl_data', JSON.stringify({ customEntries, customAnivs, deletedBaseAnivIdxs, custoItens, fixosItens, ultimasSessoes })); } catch(e) {}
+        try { db.ref('data').set({ customEntries, customAnivs, deletedBaseAnivIdxs, custoItens, fixosItens, ultimasSessoes }); } catch(e) {}
       };
     }
   } catch (err) {
